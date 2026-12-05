@@ -62,7 +62,7 @@ Importer ce dépôt dans Vercel avec le framework Next.js, Node.js 22 et la comm
 
 | Méthode | Route | Usage |
 | --- | --- | --- |
-| `GET` | `/api/health` | Statut du service et configuration du stockage |
+| `GET` | `/api/health` | Statut du service et vérification de connexion à Supabase |
 | `GET` | `/api/indicators` | Tableau de bord alimenté par les sources disponibles |
 | `GET` | `/api/indicators?refresh=1` | Rafraîchissement forcé de la source publique |
 | `POST` | `/api/etl` | Import manuel protégé par `ETL_ADMIN_TOKEN` |
