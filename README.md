@@ -70,4 +70,4 @@ Importer ce dépôt dans Vercel avec le framework Next.js, Node.js 22 et la comm
 
 ## Attribution géographique
 
-Le fichier `public/data/benin-departments.geojson` contient les frontières geoBoundaries ADM1 (Bénin). Les noms ont été normalisés uniquement à l'affichage. Merci de citer geoBoundaries / William & Mary GeoLab et HDX lors de toute réutilisation du fond de carte.
+Le fichier `public/data/benin-departments.geojson` est le GeoJSON simplifié geoBoundaries ADM1, épinglé sur une révision immuable ; son hash SHA-256 et l’attribution à geoBoundaries / William & Mary geoLab ainsi que la source Wikimedia Commons figurent dans [`public/data/ATTRIBUTION.md`](public/data/ATTRIBUTION.md). La fiche HDX indique aussi les conditions de licence du jeu publié. Les noms sont normalisés uniquement à l'affichage. Conserver l'attribution et vérifier les conditions de licence avant toute redistribution.

@@ -279,7 +279,7 @@ export function BeninMap({ compact = false }: { compact?: boolean }) {
             </button>
           ))}
         </div>
-        <div className="department-source">Limites : geoBoundaries · CC BY 4.0</div>
+        <a className="department-source" href="/data/ATTRIBUTION.md" target="_blank" rel="noreferrer">Attribution et licence des limites geoBoundaries</a>
       </div>
     </div>
   );
