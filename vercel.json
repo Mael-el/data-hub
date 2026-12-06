@@ -1,7 +1,7 @@
 {
   "crons": [
     {
-      "path": "/api/etl",
+      "path": "/api/etl?trigger=cron",
       "schedule": "0 6 * * *"
     }
   ]

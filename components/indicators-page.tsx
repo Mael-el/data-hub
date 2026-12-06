@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowDownToLine, ChevronLeft, ChevronRight, ExternalLink, Filter, Search } from "lucide-react";
+import { ArrowDownToLine, ChevronLeft, ChevronRight, ExternalLink, Filter, Search, Star } from "lucide-react";
 import { useDashboardData } from "@/components/data-provider";
 import { formatIndicatorValue, getIndicator } from "@/lib/indicators";
 import type { Observation } from "@/lib/types";
@@ -14,11 +14,12 @@ function csvCell(value: string | number): string {
 }
 
 export function IndicatorsPage() {
-  const { data } = useDashboardData();
+  const { data, favoriteCodes, favoritesReady, toggleFavorite } = useDashboardData();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("Toutes les catégories");
   const [year, setYear] = useState("Toutes les années");
   const [page, setPage] = useState(1);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
 
   const categories = useMemo(
     () => ["Toutes les catégories", ...new Set(data.observations.map((row) => getIndicator(row.code)?.category).filter((value): value is NonNullable<typeof value> => value !== undefined))],
@@ -38,10 +39,11 @@ export function IndicatorsPage() {
         const matchesSearch = !query || `${indicator.label} ${indicator.code} ${indicator.category}`.toLocaleLowerCase("fr").includes(query);
         const matchesCategory = category === "Toutes les catégories" || indicator.category === category;
         const matchesYear = year === "Toutes les années" || String(row.year) === year;
-        return matchesSearch && matchesCategory && matchesYear;
+        const matchesFavorite = !favoritesOnly || favoriteCodes.includes(row.code);
+        return matchesSearch && matchesCategory && matchesYear && matchesFavorite;
       })
       .sort((left, right) => right.year - left.year || left.code.localeCompare(right.code));
-  }, [category, data.observations, search, year]);
+  }, [category, data.observations, favoriteCodes, favoritesOnly, search, year]);
 
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -61,11 +63,12 @@ export function IndicatorsPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `benin-data-hub-${year === "Toutes les années" ? "toutes-annees" : year}.csv`;
+    const scope = favoritesOnly ? "indicateurs-suivis" : "indicateurs";
+    link.download = `benin-data-hub-${scope}-${year === "Toutes les années" ? "toutes-annees" : year}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
   };
 
   const firstVisible = filteredRows.length ? (currentPage - 1) * PAGE_SIZE + 1 : 0;
@@ -77,7 +80,7 @@ export function IndicatorsPage() {
         <div className="page-intro">
           <div className="eyebrow-row"><span className="eyebrow-dot" /> CATALOGUE STATISTIQUE</div>
           <h1>Indicateurs</h1>
-          <p>Explorez les séries nationales, vérifiez leurs millésimes et exportez les observations filtrées.</p>
+          <p>Filtrez les séries nationales, gardez vos indicateurs utiles en suivi et exportez vos observations.</p>
         </div>
         <div className="page-heading-actions">
           <button className="secondary-button" type="button" onClick={exportCsv} disabled={!filteredRows.length}>
@@ -90,6 +93,8 @@ export function IndicatorsPage() {
         <strong>{filteredRows.length.toLocaleString("fr-FR")} observations</strong>
         <span>·</span>
         <span>{new Set(filteredRows.map((row) => row.code)).size} séries visibles</span>
+        <span>·</span>
+        <span><Star size={11} /> {favoriteCodes.length} suivies</span>
         <span>·</span>
         <span>Source : {data.sourceName}</span>
         <a className="text-link" href="https://api.worldbank.org/v2/country/BEN/indicator" target="_blank" rel="noreferrer">
@@ -121,6 +126,17 @@ export function IndicatorsPage() {
             {years.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
         </label>
+        <button
+          className={`favorites-filter-button${favoritesOnly ? " active" : ""}`}
+          type="button"
+          onClick={() => { setFavoritesOnly((value) => !value); setPage(1); }}
+          aria-pressed={favoritesOnly}
+          disabled={!favoritesReady}
+        >
+          <Star size={14} fill={favoritesOnly ? "currentColor" : "none"} />
+          <span>Suivis</span>
+          <strong>{favoriteCodes.length}</strong>
+        </button>
         <span className="filter-icon"><Filter size={15} /></span>
       </section>
 
@@ -137,11 +153,24 @@ export function IndicatorsPage() {
             </tr>
           </thead>
           <tbody>
-            {currentRows.map((row) => <ObservationRow key={`${row.code}-${row.year}`} row={row} source={data.sourceName} />)}
+            {currentRows.map((row) => (
+              <ObservationRow
+                key={`${row.code}-${row.year}`}
+                row={row}
+                source={data.sourceName}
+                isFavorite={favoriteCodes.includes(row.code)}
+                favoritesReady={favoritesReady}
+                onToggleFavorite={toggleFavorite}
+              />
+            ))}
           </tbody>
         </table>
         {!currentRows.length && (
-          <div className="empty-table">Aucune observation ne correspond à ces filtres.</div>
+          <div className="empty-table">
+            {favoritesOnly && favoriteCodes.length === 0
+              ? "Aucun indicateur suivi pour l’instant. Désactivez le filtre « Suivis » pour retrouver une série, puis ajoutez-la avec son étoile."
+              : "Aucune observation ne correspond à ces filtres."}
+          </div>
         )}
         <div className="table-footer">
           <span>Affichage <strong>{firstVisible}–{lastVisible}</strong> sur <strong>{filteredRows.length.toLocaleString("fr-FR")}</strong></span>
@@ -165,12 +194,41 @@ export function IndicatorsPage() {
   );
 }
 
-function ObservationRow({ row, source }: { row: Observation; source: string }) {
+function ObservationRow({
+  row,
+  source,
+  isFavorite,
+  favoritesReady,
+  onToggleFavorite,
+}: {
+  row: Observation;
+  source: string;
+  isFavorite: boolean;
+  favoritesReady: boolean;
+  onToggleFavorite: (code: Observation["code"]) => void;
+}) {
   const indicator = getIndicator(row.code);
   if (!indicator) return null;
   return (
     <tr>
-      <td>{indicator.label}<br /><span className="indicator-code">{indicator.code}</span></td>
+      <td>
+        <div className="indicator-name-cell">
+          <div className="indicator-name-text">
+            {indicator.label}<br /><span className="indicator-code">{indicator.code}</span>
+          </div>
+          <button
+            className={`favorite-toggle${isFavorite ? " active" : ""}`}
+            type="button"
+            onClick={() => onToggleFavorite(row.code)}
+            disabled={!favoritesReady}
+            aria-label={isFavorite ? `Retirer ${indicator.shortLabel} du suivi` : `Ajouter ${indicator.shortLabel} au suivi`}
+            aria-pressed={isFavorite}
+            title={isFavorite ? "Retirer du suivi" : "Ajouter au suivi"}
+          >
+            <Star size={13} fill={isFavorite ? "currentColor" : "none"} />
+          </button>
+        </div>
+      </td>
       <td><span className="category-pill"><span className="insight-dot" style={{ width: 5, height: 5, background: indicator.color }} />{indicator.category}</span></td>
       <td>{row.year}</td>
       <td className="numeric">{formatIndicatorValue(row.value, indicator)}</td>

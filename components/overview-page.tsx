@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -12,6 +13,7 @@ import {
   HeartPulse,
   Info,
   PlugZap,
+  Star,
   TrendingUp,
   UsersRound,
   type LucideIcon,
@@ -75,7 +77,19 @@ function getYearlyChange(observations: Observation[], code: IndicatorCode): {
   };
 }
 
-function StatCard({ config, observations }: { config: StatCardConfig; observations: Observation[] }) {
+function StatCard({
+  config,
+  observations,
+  isFavorite,
+  favoritesReady,
+  onToggleFavorite,
+}: {
+  config: StatCardConfig;
+  observations: Observation[];
+  isFavorite: boolean;
+  favoritesReady: boolean;
+  onToggleFavorite: (code: IndicatorCode) => void;
+}) {
   const indicator = getIndicator(config.code);
   if (!indicator) return null;
   const latest = newestFirst(observations, config.code)[0];
@@ -86,7 +100,20 @@ function StatCard({ config, observations }: { config: StatCardConfig; observatio
     <article className={`stat-card accent-${config.accent}`}>
       <div className="stat-card-top">
         <span className="stat-icon"><Icon size={17} strokeWidth={1.9} /></span>
-        <span className="stat-year">{latest ? `MILLÉSIME ${latest.year}` : "PAS DE DONNÉE"}</span>
+        <div className="stat-year-actions">
+          <button
+            className={`favorite-toggle stat-favorite-toggle${isFavorite ? " active" : ""}`}
+            type="button"
+            onClick={() => onToggleFavorite(config.code)}
+            disabled={!favoritesReady}
+            aria-label={isFavorite ? `Retirer ${indicator.shortLabel} du suivi` : `Ajouter ${indicator.shortLabel} au suivi`}
+            aria-pressed={isFavorite}
+            title={isFavorite ? "Retirer du suivi" : "Ajouter au suivi"}
+          >
+            <Star size={13} fill={isFavorite ? "currentColor" : "none"} />
+          </button>
+          <span className="stat-year">{latest ? `MILLÉSIME ${latest.year}` : "PAS DE DONNÉE"}</span>
+        </div>
       </div>
       <div className="stat-value">{formatIndicatorValue(latest?.value, indicator, true)}</div>
       <div className="stat-label">{indicator.shortLabel}</div>
@@ -109,7 +136,7 @@ function prettyDate(value: string | null): string {
 }
 
 export function OverviewPage() {
-  const { data } = useDashboardData();
+  const { data, favoriteCodes, favoritesReady, toggleFavorite } = useDashboardData();
   const newestObservation = [...data.observations].sort((left, right) => right.year - left.year)[0];
   const latestCount = new Set(data.observations.map((item) => item.code)).size;
 
@@ -151,7 +178,16 @@ export function OverviewPage() {
       )}
 
       <section className="stats-grid" aria-label="Indicateurs clés">
-        {STAT_CARDS.map((config) => <StatCard key={config.code} config={config} observations={data.observations} />)}
+        {STAT_CARDS.map((config) => (
+          <StatCard
+            key={config.code}
+            config={config}
+            observations={data.observations}
+            isFavorite={favoriteCodes.includes(config.code)}
+            favoritesReady={favoritesReady}
+            onToggleFavorite={toggleFavorite}
+          />
+        ))}
       </section>
 
       <section className="dashboard-main-grid">
@@ -230,6 +266,13 @@ export function OverviewPage() {
         </div>
       </section>
 
+      <WatchlistPanel
+        observations={data.observations}
+        favoriteCodes={favoriteCodes}
+        favoritesReady={favoritesReady}
+        onToggleFavorite={toggleFavorite}
+      />
+
       <section className="data-integrity-strip">
         <div className="integrity-icon"><CheckCircle2 size={17} /></div>
         <div><strong>Des données, pas des suppositions.</strong><span>Les chiffres régionaux absents des sources sont signalés comme tels. Les séries originales restent consultables et exportables.</span></div>
@@ -266,5 +309,75 @@ function InsightRow({
         <span>{latest ? latest.year : "—"}</span>
       </div>
     </div>
+  );
+}
+
+function WatchlistPanel({
+  observations,
+  favoriteCodes,
+  favoritesReady,
+  onToggleFavorite,
+}: {
+  observations: Observation[];
+  favoriteCodes: IndicatorCode[];
+  favoritesReady: boolean;
+  onToggleFavorite: (code: IndicatorCode) => void;
+}) {
+  return (
+    <section className="panel watchlist-panel" aria-labelledby="watchlist-title">
+      <div className="panel-heading watchlist-heading">
+        <div>
+          <div className="eyebrow-row"><Star size={13} /> VOTRE ESPACE</div>
+          <h2 id="watchlist-title">Indicateurs suivis</h2>
+          <p className="panel-subtitle">Retrouvez ici les séries que vous avez enregistrées sur cet appareil.</p>
+        </div>
+        <Link className="text-link" href="/indicators">Gérer le suivi <ArrowUpRight size={15} /></Link>
+      </div>
+
+      {!favoritesReady ? (
+        <div className="watchlist-loading" role="status">Chargement de votre suivi…</div>
+      ) : favoriteCodes.length ? (
+        <div className="watchlist-grid">
+          {favoriteCodes.map((code) => {
+            const indicator = getIndicator(code);
+            if (!indicator) return null;
+            const latest = newestFirst(observations, code)[0];
+            const change = getYearlyChange(observations, code);
+            return (
+              <article className="watchlist-card" key={code} style={{ "--watch-color": indicator.color } as React.CSSProperties}>
+                <div className="watchlist-card-top">
+                  <span className="watchlist-category"><span />{indicator.category}</span>
+                  <button
+                    className="favorite-toggle active"
+                    type="button"
+                    onClick={() => onToggleFavorite(code)}
+                    aria-label={`Retirer ${indicator.shortLabel} du suivi`}
+                    aria-pressed={true}
+                    title="Retirer du suivi"
+                  >
+                    <Star size={13} fill="currentColor" />
+                  </button>
+                </div>
+                <strong className="watchlist-value">{formatIndicatorValue(latest?.value, indicator, true)}</strong>
+                <span className="watchlist-label">{indicator.shortLabel}</span>
+                <div className="watchlist-card-bottom">
+                  <span className="watchlist-year">{latest ? `MILLÉSIME ${latest.year}` : "PAS DE DONNÉE"}</span>
+                  <span className={`watchlist-change ${change.direction}`}>{change.label}</span>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="watchlist-empty">
+          <span className="watchlist-empty-icon"><Star size={17} /></span>
+          <div className="watchlist-empty-copy">
+            <strong>Votre suivi est encore vide</strong>
+            <span>Épinglez une série avec l’étoile pour retrouver ses derniers chiffres ici.</span>
+          </div>
+          <Link className="secondary-button" href="/indicators">Choisir des indicateurs <ArrowUpRight size={13} /></Link>
+        </div>
+      )}
+    </section>
   );
 }

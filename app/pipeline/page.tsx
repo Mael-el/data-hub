@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { PipelinePage } from "@/components/pipeline-page";
+import { PipelineConsole } from "@/components/pipeline-console";
 
 export const metadata: Metadata = { title: "Pipeline ETL" };
 
 export default function PipelineRoute() {
-  return <PipelinePage />;
+  return <PipelineConsole />;
 }

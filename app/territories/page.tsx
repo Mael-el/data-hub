@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { TerritoriesPage } from "@/components/territories-page";
+import { TerritoryExplorer } from "@/components/territory-explorer";
 
-export const metadata: Metadata = { title: "Territoires" };
+export const metadata: Metadata = { title: "Cartographie" };
 
 export default function TerritoriesRoute() {
-  return <TerritoriesPage />;
+  return <TerritoryExplorer />;
 }
